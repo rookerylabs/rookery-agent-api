@@ -104,18 +104,26 @@ type Resource struct {
 }
 
 // HostMetrics is GET /v1/metrics: a point-in-time snapshot of the agent host's
-// health, so an agent-backed node shows the same CPU/mem/load strip as a local
-// or ssh node. Field tags match the control plane's hostinfo.Metrics exactly so
-// it decodes straight through. CPUPct is -1 until the agent has two samples.
+// health, so an agent-backed node shows the same CPU/mem/load/disk/net strip as
+// a local or ssh node. Field tags match the control plane's hostinfo.Metrics
+// exactly so it decodes straight through. CPUPct and NetRx/TxBytesSec are -1
+// until the agent has two samples (the same "can't tell" convention as
+// GPUDevice). DiskTotalBytes/AvailBytes are 0 when unknown so the UI hides the
+// tile. A stale pre-v0.6.0 agent omits disk/net from JSON and decodes as zero
+// values — transient, since both sides are released together (see package header).
 type HostMetrics struct {
-	Hostname      string  `json:"hostname"`
-	Kernel        string  `json:"kernel"`
-	Load1         float64 `json:"load1"`
-	Cores         int     `json:"cores"`
-	CPUPct        int     `json:"cpuPct"`
-	MemTotalKB    int64   `json:"memTotalKb"`
-	MemAvailKB    int64   `json:"memAvailKb"`
-	UptimeSeconds int64   `json:"uptimeSeconds"`
+	Hostname       string  `json:"hostname"`
+	Kernel         string  `json:"kernel"`
+	Load1          float64 `json:"load1"`
+	Cores          int     `json:"cores"`
+	CPUPct         int     `json:"cpuPct"`
+	MemTotalKB     int64   `json:"memTotalKb"`
+	MemAvailKB     int64   `json:"memAvailKb"`
+	UptimeSeconds  int64   `json:"uptimeSeconds"`
+	DiskTotalBytes int64   `json:"diskTotalBytes"` // root filesystem; 0 = unknown, UI hides tile
+	DiskAvailBytes int64   `json:"diskAvailBytes"` // root filesystem available; 0 = unknown
+	NetRxBytesSec  float64 `json:"netRxBytesSec"`  // -1 until two samples exist
+	NetTxBytesSec  float64 `json:"netTxBytesSec"`  // -1 until two samples exist
 }
 
 // GPUDevice is one entry of GET /v1/gpus: a GPU on the agent's host. Tags match
