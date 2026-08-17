@@ -156,6 +156,27 @@ const (
 	ActionDisable = "disable"
 )
 
+// ValidateResult mirrors the control plane's quadlet.ValidationResult JSON so
+// the agent can report a host-generator verdict without importing that package.
+type ValidationIssue struct {
+	Line    int    `json:"line,omitempty"`
+	Col     int    `json:"col,omitempty"`
+	Message string `json:"message"`
+}
+
+type ValidateResult struct {
+	Available bool              `json:"available"`
+	Valid     bool              `json:"valid"`
+	Output    string            `json:"output"`
+	Generator string            `json:"generator,omitempty"`
+	Issues    []ValidationIssue `json:"issues,omitempty"`
+}
+
+// UnitValidateURL builds the per-unit validate path so both sides derive it
+// the same way: POST /v1/units/{name}/validate?scope=<id> with raw unit
+// content as body.
+func UnitValidateURL(name string) string { return PathUnitsPrefix + name + SubValidate }
+
 // ValidAction reports whether a is a lifecycle action the agent honors. The
 // agent and the control plane both call this so the allow-list lives in one
 // place.
@@ -187,8 +208,9 @@ const (
 	//   PUT  …/file  — write contents, then daemon-reload
 	//   DELETE …/file — remove file, then daemon-reload
 	//   GET  …/logs  — journal for the unit (text/plain); ?lines=N&since=…
-	SubFile = "/file"
-	SubLogs = "/logs"
+	SubFile     = "/file"
+	SubLogs     = "/logs"
+	SubValidate = "/validate"
 )
 
 // UnitFileURL / UnitLogsURL build the per-unit sub-resource paths so both
