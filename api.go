@@ -10,14 +10,23 @@
 // rootful and rootless containers.
 package api
 
+import "net/url"
+
 // Version is the wire-contract version, surfaced in HostInfo so a mismatched
 // control plane and agent are diagnosable. Agent and control plane are built
 // and released together, so this is a diagnostic, not a compatibility gate.
 const Version = "1"
 
-// ScopeParam is the query-string key selecting which of a host's scopes a
-// request targets, e.g. /v1/units?scope=tobagin. Its value is a Scope.ID.
-const ScopeParam = "scope"
+// Query-string parameter keys shared between the control plane and agent.
+const (
+	// ScopeParam selects which of a host's scopes a request targets, e.g.
+	// /v1/units?scope=tobagin. Its value is a Scope.ID.
+	ScopeParam = "scope"
+	KindParam  = "kind"
+	NameParam  = "name"
+	LinesParam = "lines"
+	SinceParam = "since"
+)
 
 // SystemScopeID is the Scope.ID of the rootful system manager. User scopes use
 // the username as their ID.
@@ -91,14 +100,14 @@ type Stat struct {
 	MemBytes int64   `json:"memBytes"`
 }
 
-// Resource is one live podman network or volume in a scope, tagged whether a
-// Quadlet unit in that scope owns it (the agent computes managed itself, since
-// it has both the podman store and the unit files).
+// Resource is one live podman network, volume, or image in a scope, tagged
+// whether a Quadlet unit in that scope owns it (the agent computes managed
+// itself, since it has both the podman store and the unit files).
 type Resource struct {
-	Kind    string `json:"kind"` // "network" | "volume"
+	Kind    string `json:"kind"` // "network" | "volume" | "image"
 	Name    string `json:"name"`
 	Driver  string `json:"driver,omitempty"`
-	Detail  string `json:"detail,omitempty"` // subnet for networks, mountpoint for volumes
+	Detail  string `json:"detail,omitempty"` // subnet for networks, mountpoint for volumes, size for images
 	Managed bool   `json:"managed"`
 	Used    bool   `json:"used"` // referenced by a container in the scope
 }
@@ -175,7 +184,9 @@ type ValidateResult struct {
 // UnitValidateURL builds the per-unit validate path so both sides derive it
 // the same way: POST /v1/units/{name}/validate?scope=<id> with raw unit
 // content as body.
-func UnitValidateURL(name string) string { return PathUnitsPrefix + name + SubValidate }
+func UnitValidateURL(name string) string {
+	return PathUnitsPrefix + url.PathEscape(name) + SubValidate
+}
 
 // ValidAction reports whether a is a lifecycle action the agent honors. The
 // agent and the control plane both call this so the allow-list lives in one
@@ -192,22 +203,25 @@ func ValidAction(a string) bool {
 // carry Authorization: Bearer <token>. Every per-scope endpoint takes
 // ?scope=<Scope.ID>.
 const (
-	PathHealth       = "/v1/healthz"       // GET  — no auth, liveness only
-	PathScopes       = "/v1/scopes"        // GET  — HostInfo (host + all scopes)
-	PathUnits        = "/v1/units"         // GET  — []Unit           ?scope=
-	PathContainers   = "/v1/containers"    // GET  — []Container      ?scope=
-	PathStats        = "/v1/stats"         // GET  — []Stat           ?scope=
-	PathResources    = "/v1/resources"     // GET  — []Resource       ?scope=
-	PathMetrics      = "/v1/metrics"       // GET  — HostMetrics (host-level, no scope)
-	PathGPUs         = "/v1/gpus"          // GET  — []GPUDevice  (host-level, no scope)
-	PathDaemonReload = "/v1/daemon-reload" // POST — reload scope's units ?scope=
+	PathHealth           = "/v1/healthz"              // GET    — no auth, liveness only
+	PathScopes           = "/v1/scopes"               // GET    — HostInfo (host + all scopes)
+	PathUnits            = "/v1/units"                // GET    — []Unit           ?scope=
+	PathContainers       = "/v1/containers"           // GET    — []Container      ?scope=
+	PathStats            = "/v1/stats"                // GET    — []Stat           ?scope=
+	PathResources        = "/v1/resources"            // GET/DELETE — []Resource   ?scope=
+	SubInspect           = "/inspect"                 // sub-resource for resource inspection
+	PathResourcesInspect = PathResources + SubInspect // GET    — raw podman inspect JSON ?scope=&kind=&name=
+	PathMetrics          = "/v1/metrics"              // GET    — HostMetrics (host-level, no scope)
+	PathGPUs             = "/v1/gpus"                 // GET    — []GPUDevice  (host-level, no scope)
+	PathDaemonReload     = "/v1/daemon-reload"        // POST   — reload scope's units ?scope=
 	// Lifecycle: POST /v1/units/{name}/{action}?scope=<id> — ActionResult.
 	PathUnitsPrefix = "/v1/units/"
 	// Per-unit sub-resources under /v1/units/{name}/… (all ?scope=<id>):
-	//   GET  …/file  — raw Quadlet file contents (text/plain)
-	//   PUT  …/file  — write contents, then daemon-reload
-	//   DELETE …/file — remove file, then daemon-reload
-	//   GET  …/logs  — journal for the unit (text/plain); ?lines=N&since=…
+	//   GET    …/file     — raw Quadlet file contents (text/plain)
+	//   PUT    …/file     — write contents, then daemon-reload
+	//   DELETE …/file     — remove file, then daemon-reload
+	//   GET    …/logs     — journal for the unit (text/plain); ?lines=N&since=…
+	//   POST   …/validate — dry-run unit content through host Quadlet generator
 	SubFile     = "/file"
 	SubLogs     = "/logs"
 	SubValidate = "/validate"
@@ -216,8 +230,8 @@ const (
 // UnitFileURL / UnitLogsURL build the per-unit sub-resource paths so both
 // sides derive them the same way. name is the Quadlet file name; callers
 // append ?scope=<id>.
-func UnitFileURL(name string) string { return PathUnitsPrefix + name + SubFile }
-func UnitLogsURL(name string) string { return PathUnitsPrefix + name + SubLogs }
+func UnitFileURL(name string) string { return PathUnitsPrefix + url.PathEscape(name) + SubFile }
+func UnitLogsURL(name string) string { return PathUnitsPrefix + url.PathEscape(name) + SubLogs }
 
 // HeaderAuth is the bearer-token header the agent requires on every
 // non-health request.
