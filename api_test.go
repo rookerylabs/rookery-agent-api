@@ -60,6 +60,10 @@ func TestUnitURLBuilders(t *testing.T) {
 		if got := UnitLogsURL(c.name); got != c.logs {
 			t.Errorf("UnitLogsURL(%q) = %q, want %q", c.name, got, c.logs)
 		}
+		wantUpdate := c.file[:len(c.file)-len(SubFile)] + SubUpdate
+		if got := UnitUpdateURL(c.name); got != wantUpdate {
+			t.Errorf("UnitUpdateURL(%q) = %q, want %q", c.name, got, wantUpdate)
+		}
 	}
 }
 
@@ -80,6 +84,7 @@ func TestWireConstants(t *testing.T) {
 		"NameParam":  NameParam,
 		"LinesParam": LinesParam,
 		"SinceParam": SinceParam,
+		"AllParam":   AllParam,
 	}
 	wantParams := map[string]string{
 		"ScopeParam": "scope",
@@ -87,6 +92,7 @@ func TestWireConstants(t *testing.T) {
 		"NameParam":  "name",
 		"LinesParam": "lines",
 		"SinceParam": "since",
+		"AllParam":   "all",
 	}
 	for k, want := range wantParams {
 		if got := params[k]; got != want {
@@ -106,10 +112,13 @@ func TestWireConstants(t *testing.T) {
 		"PathMetrics":          PathMetrics,
 		"PathGPUs":             PathGPUs,
 		"PathDaemonReload":     PathDaemonReload,
+		"PathImagesPrune":      PathImagesPrune,
+		"PathSecrets":          PathSecrets,
 		"PathUnitsPrefix":      PathUnitsPrefix,
 		"SubFile":              SubFile,
 		"SubLogs":              SubLogs,
 		"SubValidate":          SubValidate,
+		"SubUpdate":            SubUpdate,
 	}
 	wantPaths := map[string]string{
 		"PathHealth":           "/v1/healthz",
@@ -123,10 +132,13 @@ func TestWireConstants(t *testing.T) {
 		"PathMetrics":          "/v1/metrics",
 		"PathGPUs":             "/v1/gpus",
 		"PathDaemonReload":     "/v1/daemon-reload",
+		"PathImagesPrune":      "/v1/images/prune",
+		"PathSecrets":          "/v1/secrets",
 		"PathUnitsPrefix":      "/v1/units/",
 		"SubFile":              "/file",
 		"SubLogs":              "/logs",
 		"SubValidate":          "/validate",
+		"SubUpdate":            "/update",
 	}
 	for k, want := range wantPaths {
 		if got := paths[k]; got != want {
